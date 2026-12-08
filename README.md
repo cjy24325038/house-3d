@@ -16,8 +16,10 @@ Three.js + ECharts 纯前端实现，**双击即运行，无需安装、无需�
 
 ## 获取代码
 
+仓库地址：<https://github.com/cjy24325038/house-3d>
+
 ```bash
-git clone https://github.com/cjy24325038/-.git
+git clone https://github.com/cjy24325038/house-3d.git
 ```
 
 或仓库页面右上角 **Code → Download ZIP**，解压后进入 `好房子三维可视化系统` 目录。
