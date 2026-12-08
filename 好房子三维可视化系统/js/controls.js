@@ -19,7 +19,10 @@ class CameraController{
     window.addEventListener('keyup',e=>this.keys.delete(e.code));
   }
   onDown(e){this.fly=null;this._down={b:e.button,t:performance.now()};this._drag=false;try{this.dom.setPointerCapture(e.pointerId);}catch(_){}}
-  onMove(e){if(!this._down)return;const dx=e.movementX||0,dy=e.movementY||0;if(Math.abs(dx)+Math.abs(dy)>0)this._drag=true;
+  onMove(e){if(!this._down)return;let dx=e.movementX||0,dy=e.movementY||0;
+    // 指针捕获或跨屏时偶尔会给出异常大的位移，直接使用会让视角瞬移（看起来像闪跳），先限幅
+    if(Math.abs(dx)>120)dx=Math.sign(dx)*120;if(Math.abs(dy)>120)dy=Math.sign(dy)*120;
+    if(Math.abs(dx)+Math.abs(dy)>0)this._drag=true;
     if(this.mode==='orbit'){if(this._down.b===0){this.theta-=dx*0.005;this.phi=B.clamp(this.phi-dy*0.005,0.12,1.52);}
       else if(this._down.b===2||this._down.b===1){const s=this.radius*0.0016;const right=new THREE.Vector3().setFromMatrixColumns(this.camera.matrix,0),up=new THREE.Vector3().setFromMatrixColumns(this.camera.matrix,1);
         this.target.addScaledVector(right,dx*s).addScaledVector(up,-dy*s);this.target.y=B.clamp(this.target.y,0,8);}}
@@ -34,11 +37,13 @@ class CameraController{
     this.mode=m;this.fly=null;}
   syncAngles(){this.thetaS=this.theta;this.phiS=this.phi;this.radiusS=this.radius;return this;}
   flyTo(pos,target,dur=1.4){if(this.mode==='roam')this.setMode('orbit');this.fly={p0:this.camera.position.clone(),p1:pos.clone(),t0:this.target.clone(),t1:target.clone(),t:0,dur};}
-  update(dt){const c=this.camera;
+  update(dt){const c=this.camera;dt=B.clamp(dt||0.016,0.001,0.05);
     if(this.fly){const f=this.fly;f.t=Math.min(1,f.t+dt/f.dur);const k=B.smooth(f.t);c.position.lerpVectors(f.p0,f.p1,k);this.target.lerpVectors(f.t0,f.t1,k);c.lookAt(this.target);
       if(f.t>=1){const off=c.position.clone().sub(this.target);this.radius=off.length();this.phi=Math.acos(B.clamp(off.y/this.radius,-1,1));this.theta=Math.atan2(off.x,off.z);this.syncAngles();this.fly=null;}return;}
     if(this.mode==='orbit'){if(this.autoOrbit&&!this._down)this.theta+=dt*0.1;
-      const kk=Math.min(1,dt*16);this.thetaS+=(this.theta-this.thetaS)*kk;this.phiS+=(this.phi-this.phiS)*kk;this.radiusS+=(this.radius-this.radiusS)*Math.min(1,dt*14);
+      // 指数衰减（与帧率无关）：不同帧间隔下跟随速度一致，不会因掉帧造成忽快忽慢的抖动
+      const aT=1-Math.exp(-dt*20),aR=1-Math.exp(-dt*18);
+      this.thetaS+=(this.theta-this.thetaS)*aT;this.phiS+=(this.phi-this.phiS)*aT;this.radiusS+=(this.radius-this.radiusS)*aR;
       const p=new THREE.Vector3().setFromSphericalCoords(this.radiusS,this.phiS,this.thetaS).add(this.target);c.position.copy(p);c.lookAt(this.target);return;}
     const k=this.keys,sp=(k.has('ShiftLeft')||k.has('ShiftRight')?6:2.4)*dt;
     const f=new THREE.Vector3(-Math.sin(this.yaw),0,-Math.cos(this.yaw)),r=new THREE.Vector3(Math.cos(this.yaw),0,-Math.sin(this.yaw));

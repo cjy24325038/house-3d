@@ -9,8 +9,11 @@ App.init=function(){
   const scene=App.scene=new THREE.Scene();scene.fog=new THREE.Fog(0xcfe6f7,70,230);
   const camera=App.camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,0.1,700);camera.rotation.order='YXZ';
   const renderer=App.renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-  const DPR_HI=Math.min(devicePixelRatio||1,1.5),DPR_LO=Math.min(devicePixelRatio||1,1);
-  renderer.setPixelRatio(DPR_HI);renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  // 像素比固定不变：拖动时切换 DPR 会重建画布帧缓冲（交换链），在部分显卡上表现为画面闪一下
+  const _q=new URLSearchParams(location.search);
+  const DPR_CAP=+(_q.get('dpr')||0)||1.5;
+  const DPR=B.clamp(Math.min(devicePixelRatio||1,DPR_CAP),0.75,2);
+  renderer.setPixelRatio(DPR);renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   // 阴影贴图按需刷新（默认每帧重绘整套场景，是旋转卡顿的主要来源）
   const shadowFull=location.search.indexOf('shadowfull')>=0;
   renderer.shadowMap.autoUpdate=shadowFull;renderer.shadowMap.needsUpdate=true;
@@ -43,17 +46,21 @@ App.init=function(){
   applyDemoParams();
   addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
   setTimeout(()=>{const l=document.getElementById('loading');if(l){l.classList.add('hide');setTimeout(()=>l.remove(),700);}},400);
-  const clock=new THREE.Clock();let frames=0,fpsT=0,uiT=0,shadowT=0,lowQ=false,roofUser=true,labelsUser=true,frameNo=0;
+  const clock=new THREE.Clock();let frames=0,fpsT=0,uiT=0,shadowT=0,roofUser=true,labelsUser=true,frameNo=0,roofHidden=false;
   const origLayer=W.setLayer;W.setLayer=function(n,v){if(n==='labels'){labelsUser=v;W.g.labels.visible=v;return;}origLayer(n,v);};
   const origRoof=W.setRoof;W.setRoof=function(v){roofUser=v;W.g.roof.visible=v;};
-  // 像素比切换（拖动时降载，松手恢复）
-  function setDPR(v){if(Math.abs(renderer.getPixelRatio()-v)<0.02)return;renderer.setPixelRatio(v);renderer.setSize(innerWidth,innerHeight);}
   function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),0.05),now=performance.now()/1000;
     const dragging=!!ctrl._drag;
-    if(dragging!==lowQ){lowQ=dragging;setDPR(lowQ?DPR_LO:DPR_HI);}
     ctrl.update(dt);sky.position.copy(camera.position);
     Scen.update(dt,now);W.update(dt,now);Scen.updateFX(dt,now);
-    const p=camera.position,inFoot=Math.abs(p.x)<6.6&&Math.abs(p.z)<5.2,above=p.y>3.3;W.g.roof.visible=roofUser&&!(above&&inFoot);W.g.labels.visible=labelsUser&&!(above&&W.g.roof.visible);
+    // 屋顶自动隐藏：进出用不同阈值（迟滞），避免视角停在边界附近时逐帧闪现
+    const p=camera.position;
+    const inFoot=Math.abs(p.x)<(roofHidden?6.9:6.6)&&Math.abs(p.z)<(roofHidden?5.5:5.2);
+    const above=p.y>(roofHidden?3.15:3.45);
+    const wantHide=above&&inFoot;
+    if(wantHide!==roofHidden)roofHidden=wantHide;
+    W.g.roof.visible=roofUser&&!roofHidden;
+    W.g.labels.visible=labelsUser&&!(above&&W.g.roof.visible);
     // 房间标注随观察距离缩放，避免俯视近景时标签过大遮挡
     for(const l of W.g.labels.children){if(!l.isSprite)continue;if(l.userData.roofLabel){l.visible=W.g.roof.visible;continue;}l.userData.base||(l.userData.base=l.scale.clone());const d=p.distanceTo(l.position);l.scale.copy(l.userData.base).multiplyScalar(B.clamp(d/26,0.4,1));}
     // 阴影约 12Hz 刷新，拖动时暂停（肉眼几乎无差别，帧率提升明显）
