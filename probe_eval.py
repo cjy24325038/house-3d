@@ -8,8 +8,13 @@ BASE = "file:///C:/Users/周星星/WorkBuddy/2026-12-07-15-59-15/好房子三维
 OUT = r"C:/Users/周星星/WorkBuddy/2026-12-07-15-59-15/_probe"
 PORT = 9420
 
-query = sys.argv[1]
+arg1 = sys.argv[1]
 expr = sys.argv[2]
+if arg1.endswith(".html") or arg1.startswith("file://"):
+    BASE = arg1 if arg1.startswith("file://") else "file:///"+arg1.replace("\\","/")
+    query = ""
+else:
+    query = arg1
 os.makedirs(OUT, exist_ok=True)
 prof = os.path.join(OUT, "prof3"); shutil.rmtree(prof, ignore_errors=True)
 args = [EDGE, "--headless=new", "--no-first-run", "--no-default-browser-check",
@@ -23,7 +28,7 @@ ws_url = None
 for _ in range(80):
     try:
         data = json.load(urllib.request.urlopen("http://127.0.0.1:%d/json/list" % PORT, timeout=1))
-        pages = [t for t in data if t.get("type") == "page" and "index.html" in t.get("url", "")]
+        pages = [t for t in data if t.get("type") == "page" and ".html" in t.get("url", "")]
         if pages: ws_url = pages[0]["webSocketDebuggerUrl"]; break
     except Exception: pass
     time.sleep(0.25)

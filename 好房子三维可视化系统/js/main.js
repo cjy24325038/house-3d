@@ -9,9 +9,12 @@ App.init=function(){
   const scene=App.scene=new THREE.Scene();scene.fog=new THREE.Fog(0xcfe6f7,70,230);
   const camera=App.camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,0.1,700);camera.rotation.order='YXZ';
   const _q=new URLSearchParams(location.search);
-  const RICH=_q.has('rich');            // ?rich=1 恢复旧画质（MSAA + 大阴影图 + 高像素比）
-  const NOAA=_q.has('noaa');
-  const NOSHADOW=_q.has('noshadow');
+  // 参数既可从地址栏 ?xx=1 传入，也可由页面内 window.APP_FLAGS={xx:1} 预设（供双击打开的测试页使用）
+  const _F=window.APP_FLAGS||{};
+  const has=k=>_q.has(k)||!!_F[k];
+  const RICH=has('rich');            // ?rich=1 恢复旧画质（MSAA + 大阴影图 + 高像素比）
+  const NOAA=has('noaa');
+  const NOSHADOW=has('noshadow');
   const renderer=App.renderer=new THREE.WebGLRenderer({
     antialias:!NOAA,
     // 默认走系统默认适配器：双显卡笔记本上强制 high-performance 会让绘制与合成落在不同 GPU，
@@ -23,7 +26,7 @@ App.init=function(){
     alpha:false,stencil:false,desynchronized:false
   });
   // 像素比固定不变：拖动时切换 DPR 会重建画布帧缓冲（交换链），在部分显卡上表现为画面闪一下
-  const DPR_CAP=+(_q.get('dpr')||0)||1.35;
+  const DPR_CAP=+(_q.get('dpr')||_F.dpr||0)||1.35;
   const DPR=B.clamp(Math.min(devicePixelRatio||1,DPR_CAP),0.75,2);
   renderer.setPixelRatio(DPR);renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=!NOSHADOW;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   // 阴影贴图按需刷新（默认每帧重绘整套场景，是旋转卡顿的主要来源）
