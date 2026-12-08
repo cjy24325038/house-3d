@@ -23,7 +23,7 @@ ws_url = None
 for _ in range(80):
     try:
         data = json.load(urllib.request.urlopen("http://127.0.0.1:%d/json/list" % PORT, timeout=1))
-        pages = [t for t in data if t.get("type") == "page" and "index.html" in t.get("url", "")]
+        pages = [t for t in data if t.get("type") == "page" and ".html" in t.get("url", "")]
         if pages:
             ws_url = pages[0]["webSocketDebuggerUrl"]; break
     except Exception:
