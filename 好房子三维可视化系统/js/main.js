@@ -43,7 +43,7 @@ App.init=function(){
   applyDemoParams();
   addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
   setTimeout(()=>{const l=document.getElementById('loading');if(l){l.classList.add('hide');setTimeout(()=>l.remove(),700);}},400);
-  const clock=new THREE.Clock();let frames=0,fpsT=0,uiT=0,shadowT=0,lowQ=false,roofUser=true,labelsUser=true;
+  const clock=new THREE.Clock();let frames=0,fpsT=0,uiT=0,shadowT=0,lowQ=false,roofUser=true,labelsUser=true,frameNo=0;
   const origLayer=W.setLayer;W.setLayer=function(n,v){if(n==='labels'){labelsUser=v;W.g.labels.visible=v;return;}origLayer(n,v);};
   const origRoof=W.setRoof;W.setRoof=function(v){roofUser=v;W.g.roof.visible=v;};
   // 像素比切换（拖动时降载，松手恢复）
@@ -57,8 +57,8 @@ App.init=function(){
     // 房间标注随观察距离缩放，避免俯视近景时标签过大遮挡
     for(const l of W.g.labels.children){if(!l.isSprite)continue;if(l.userData.roofLabel){l.visible=W.g.roof.visible;continue;}l.userData.base||(l.userData.base=l.scale.clone());const d=p.distanceTo(l.position);l.scale.copy(l.userData.base).multiplyScalar(B.clamp(d/26,0.4,1));}
     // 阴影约 12Hz 刷新，拖动时暂停（肉眼几乎无差别，帧率提升明显）
-    shadowT+=dt;
-    if(!shadowFull&&!dragging&&shadowT>0.08){shadowT=0;renderer.shadowMap.needsUpdate=true;}
+    shadowT+=dt;frameNo++;
+    if(!shadowFull&&!dragging&&(shadowT>0.08||frameNo<3)){shadowT=0;renderer.shadowMap.needsUpdate=true;}
     renderer.render(scene,camera);
     frames++;fpsT+=dt;if(fpsT>=1){const fps=Math.round(frames/fpsT);document.getElementById('fps').textContent=fps+' fps';document.getElementById('fps').style.color=fps>=25?'#2ecc71':'#e5484d';const f2=document.getElementById('fps2');if(f2)f2.textContent=fps;frames=0;fpsT=0;}
     uiT+=dt;if(uiT>=0.9&&!dragging){uiT=0;if(UI.chartMode)UI.tickChart();if(['comfort','green'].includes(UI.tab)&&!document.querySelector('#left-panel input:focus'))UI.refreshTab();
