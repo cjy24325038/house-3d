@@ -8,16 +8,29 @@ App.init=function(){
   const container=document.getElementById('scene-container');
   const scene=App.scene=new THREE.Scene();scene.fog=new THREE.Fog(0xcfe6f7,70,230);
   const camera=App.camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,0.1,700);camera.rotation.order='YXZ';
-  const renderer=App.renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-  // 像素比固定不变：拖动时切换 DPR 会重建画布帧缓冲（交换链），在部分显卡上表现为画面闪一下
   const _q=new URLSearchParams(location.search);
-  const DPR_CAP=+(_q.get('dpr')||0)||1.5;
+  const RICH=_q.has('rich');            // ?rich=1 恢复旧画质（MSAA + 大阴影图 + 高像素比）
+  const NOAA=_q.has('noaa');
+  const NOSHADOW=_q.has('noshadow');
+  const renderer=App.renderer=new THREE.WebGLRenderer({
+    antialias:!NOAA,
+    // 默认走系统默认适配器：双显卡笔记本上强制 high-performance 会让绘制与合成落在不同 GPU，
+    // 拖动/缩放时整屏闪白闪黑就是这个原因。?rich=1 可切回 high-performance。
+    powerPreference:RICH?'high-performance':'default',
+    // 保留绘制缓冲：避免浏览器在合成时机上与下一帧绘制抢跑，采到已被清空的画布（整屏白/黑闪）
+    preserveDrawingBuffer:!RICH,
+    // 不透明画布：透明画布要与页面背景做 alpha 合成，是整屏闪烁的高发配置
+    alpha:false,stencil:false,desynchronized:false
+  });
+  // 像素比固定不变：拖动时切换 DPR 会重建画布帧缓冲（交换链），在部分显卡上表现为画面闪一下
+  const DPR_CAP=+(_q.get('dpr')||0)||1.35;
   const DPR=B.clamp(Math.min(devicePixelRatio||1,DPR_CAP),0.75,2);
-  renderer.setPixelRatio(DPR);renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.setPixelRatio(DPR);renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=!NOSHADOW;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   // 阴影贴图按需刷新（默认每帧重绘整套场景，是旋转卡顿的主要来源）
   const shadowFull=location.search.indexOf('shadowfull')>=0;
   renderer.shadowMap.autoUpdate=shadowFull;renderer.shadowMap.needsUpdate=true;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.localClippingEnabled=true;
+  renderer.setClearColor(0xcfe6f7,1);   // 不透明清屏色：即便某一帧被清空，也是天空色而不是白/黑闪
   container.appendChild(renderer.domElement);
   // 天空
   const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{topColor:{value:new THREE.Color(0x3b7dd8)},bottomColor:{value:new THREE.Color(0xcfe6f7)},sunDir:{value:new THREE.Vector3(0,1,0)},sunI:{value:1}},
@@ -31,7 +44,7 @@ App.init=function(){
   const clouds=App.clouds=new THREE.Group();scene.add(clouds);
   for(let i=0;i<11;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudTex,transparent:true,opacity:.6,depthWrite:false,color:0xffffff}));sp.scale.set(B.rand(50,90),B.rand(18,30),1);sp.position.set(B.rand(-160,160),B.rand(40,66),B.rand(-160,160));clouds.add(sp);}
   // 光照：主光（太阳）+ 环境光（半球）+ 夜间补光
-  const sun=App.sun=new THREE.DirectionalLight(0xfff4e0,3);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-24;sun.shadow.camera.right=24;sun.shadow.camera.top=24;sun.shadow.camera.bottom=-24;sun.shadow.camera.near=1;sun.shadow.camera.far=160;sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;scene.add(sun);scene.add(sun.target);
+  const sun=App.sun=new THREE.DirectionalLight(0xfff4e0,3);sun.castShadow=true;sun.shadow.mapSize.set(RICH?2048:1536,RICH?2048:1536);sun.shadow.camera.left=-24;sun.shadow.camera.right=24;sun.shadow.camera.top=24;sun.shadow.camera.bottom=-24;sun.shadow.camera.near=1;sun.shadow.camera.far=160;sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;scene.add(sun);scene.add(sun.target);
   const hemi=new THREE.HemisphereLight(0xbfd9ff,0x9a8b73,1);scene.add(hemi);
   const moon=new THREE.DirectionalLight(0x6f86b8,0.4);moon.position.set(-20,30,10);scene.add(moon);
   // 补光：避免背光立面死黑（不投影，仅抬亮背光面）
