@@ -52,6 +52,10 @@ App.init=function(){
   App.lights={sun,hemi,moon,fill};
   // 世界
   const W=App.W=buildWorld(scene);Scen.init(W);Scen.initFX();
+  // 构建标记：用于确认浏览器加载的是最新代码（不是缓存里的旧版本）
+  window.APP_BUILD='1208b';
+  (function(){const s=document.querySelector('#topbar .sub');const gl=renderer.getContext();const a=gl.getContextAttributes();
+    if(s)s.textContent='以人为本的“好房子”数字孪生：安全 · 舒适 · 绿色 · 智慧  |  构建 '+window.APP_BUILD+(a.preserveDrawingBuffer?' · buf':'')+(a.antialias?' · aa':'')+(renderer.shadowMap.enabled?'':' · noshadow');})();
   // 相机控制
   const ctrl=App.ctrl=new CameraController(camera,renderer.domElement,e=>App.pick(e));
   camera.position.set(16,15,18);camera.lookAt(0,0.8,0);
